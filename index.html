@@ -61,6 +61,9 @@ h2{font-size:14px;font-weight:700;color:var(--muted);margin:6px 0 0;letter-spaci
 .st.ok{background:var(--ok-soft);color:var(--ok)}.st.wip{background:var(--warn-soft);color:var(--warn)}
 .fav{position:absolute;top:8px;right:8px;width:28px;height:28px;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer;border-radius:8px}
 .fav[aria-pressed="true"]{color:var(--accent)}
+.info{position:absolute;bottom:8px;right:8px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:6px;font:inherit;font-size:11px;padding:1px 7px;cursor:pointer}
+.card .go{position:absolute;top:44px;right:16px;color:var(--accent);font-size:15px}
+a.card{text-decoration:none}
 .empty{color:var(--muted);text-align:center;padding:24px}
 /* 상세 시트 */
 .scrim{position:fixed;inset:0;background:rgba(10,8,16,.45);z-index:20}
@@ -92,7 +95,7 @@ ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
     <h1>하의정 스킬보드</h1>
     <p class="sub">클로드에게 맡겨 둔 일들을 한곳에서 찾고 여는 곳</p>
   </header>
-  <div class="notice"><b>쓰는 법</b> · 카드를 누르면 무엇을 하는지, 클로드에게 뭐라고 말하면 되는지 나와요. "이 맥에서 열기"는 작업용 맥에서만 열려요.</div>
+  <div class="notice"><b>쓰는 법</b> · ↗ 표시가 있는 카드는 누르면 바로 열려요. 나머지는 누르면 쓰는 법이 나와요. 클로드와 함께 쓰는 스킬은 작업용 맥에서만 돌아가요.</div>
 
   <div class="toolbar">
     <input id="q" type="search" placeholder="스킬 이름이나 하고 싶은 일로 찾기" aria-label="스킬 찾기">
@@ -117,7 +120,7 @@ const S=[
  {id:'fm',cat:'work',emo:'📝',name:'필메 공고',st:'ok',desc:'필름메이커스 모델 공고를 버튼으로 골라 작성해요. 나이·대상만 고르면 성별·연령·수식어가 자동으로 채워지고, 촬영일은 달력에서 골라요.',
   tags:['필름메이커스','모델 구인'],say:'필메 공고 쓰자',
   steps:['클로드에게 말하면 공고 보드가 열려요','옵션을 고르고 내용을 적으면 미리보기가 바로 나와요','제목·본문 복사로 붙여 넣거나 "올리기 요청"을 눌러요'],
-  out:'지원 메일: 개인 계정 / 회사 계정 선택',local:'http://localhost:5300',localName:'공고 보드 열기'},
+  out:'지원 메일: 개인 계정 / 회사 계정 선택',url:'https://euijung-art.github.io/skillboard/fm/',local:'http://localhost:5300',localName:'자동 입력용 보드 열기'},
  {id:'viz',cat:'work',emo:'📊',name:'시각화',st:'ok',desc:'지금 하는 작업의 단계·진행·결과를 대시보드로 띄워요. 화면의 버튼과 입력칸으로 클로드에게 요청하고 고칠 점을 보낼 수 있어요.',
   tags:['대시보드','진행 상황'],say:'시각화',
   steps:['작업 중에 "시각화"라고 말해요','브라우저에 대시보드가 열려요','결과마다 "좋아요"나 "이대로 고쳐줘"를 눌러요'],
@@ -144,14 +147,17 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 let fav=store.get('hub-fav',[]),cat=store.get('hub-cat','all'),q='';
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function card(s){
-  const cell=el('div','cell'),b=el('button','card');b.type='button';b.onclick=()=>openSheet(s);
+  const cell=el('div','cell');let b;
+  if(s.url){b=el('a','card');b.href=s.url;b.target='_blank';b.rel='noopener'}else{b=el('button','card');b.type='button';b.onclick=()=>openSheet(s)}
   const emo=el('div','emo',s.emo),body=el('div','body'),t=el('p','t',s.name);
   t.append(el('span','st '+s.st,s.st==='ok'?'사용 중':'준비 중'));
   const tags=el('div','tags');s.tags.forEach(x=>tags.append(el('span','tag',x)));
   body.append(t,el('p','d',s.desc),tags);b.append(emo,body);
   const f=el('button','fav',fav.includes(s.id)?'★':'☆');f.type='button';f.setAttribute('aria-pressed',fav.includes(s.id));f.setAttribute('aria-label',s.name+' 즐겨찾기');
   f.onclick=e=>{e.stopPropagation();fav=fav.includes(s.id)?fav.filter(x=>x!==s.id):[...fav,s.id];store.set('hub-fav',fav);render()};
-  cell.append(b,f);return cell}
+  cell.append(b,f);
+  if(s.url){const i=el('button','info','설명');i.type='button';i.setAttribute('aria-label',s.name+' 설명 보기');i.onclick=e=>{e.stopPropagation();openSheet(s)};cell.append(i);b.append(el('span','go','↗'))}
+  return cell}
 const match=s=>(cat==='all'||s.cat===cat)&&(!q||(s.name+s.desc+s.tags.join(' ')+s.say).toLowerCase().includes(q));
 function render(){
   const ch=$('chips');ch.replaceChildren(...[['all','전체'],...CATS].map(([k,n])=>{const c=el('button','chip'+(cat===k?' on':''),n);c.type='button';c.setAttribute('aria-selected',cat===k);c.onclick=()=>{cat=k;store.set('hub-cat',k);render()};return c}));
@@ -169,7 +175,7 @@ function openSheet(s){
   sb.append(sp,cp);say.append(sb);B.append(top,d,say);
   if(s.steps){const st=el('div','blk');st.append(el('span','lbl','순서'));const ol=el('ol','steps');s.steps.forEach(x=>ol.append(el('li',null,x)));st.append(ol);B.append(st)}
   if(s.out||s.path){const o=el('div','blk');o.append(el('span','lbl','현재 상태'));if(s.out)o.append(el('p','d',s.out));if(s.path)o.append(el('p','path',s.path));B.append(o)}
-  if(s.local){const lk=el('div','links');const a=el('a','btn p',s.localName+' ↗');a.href=s.local;a.target='_blank';a.rel='noopener';lk.append(a,el('span','hint','작업용 맥에서만 열려요'));B.append(lk)}
+  if(s.url||s.local){const lk=el('div','links');if(s.url){const u=el('a','btn p','웹에서 열기 ↗');u.href=s.url;u.target='_blank';u.rel='noopener';lk.append(u)}if(s.local){const a=el('a','btn p',s.localName+' ↗');a.href=s.local;a.target='_blank';a.rel='noopener';a.className=s.url?'btn':'btn p';lk.append(a,el('span','hint','작업용 맥에서만 열려요'))}B.append(lk)}
   $('scrim').hidden=false;$('sheet').hidden=false;x.focus()}
 function closeSheet(){$('scrim').hidden=true;$('sheet').hidden=true;if(last)last.focus()}
 $('scrim').onclick=closeSheet;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)closeSheet()});
